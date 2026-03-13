@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Koleksi Foto Saya</title>
+    <style>
+        /* Gaya visual minimalis dan efisien untuk meminimalkan beban render */
+        body { font-family: sans-serif; background-color: #f4f4f4; text-align: center; margin: 0; padding: 20px; }
+        h1 { margin-bottom: 30px; }
+        #katalog { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; }
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); width: 250px; cursor: pointer; transition: 0.3s; }
+        .card:hover { box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        .card img { width: 100%; height: 200px; object-fit: cover; border-radius: 4px; }
+        .card h3 { margin: 15px 0 5px 0; }
+        
+        /* Area detail yang awalnya disembunyikan */
+        .detail { text-align: left; background: #faf8eb; padding: 10px; border-radius: 4px; margin-top: 10px; display: none; font-size: 0.9em; position: relative; }
+        .detail p { margin: 5px 0; }
+        .detail .source { position: absolute; top: 10px; right: 10px; font-size: 0.6em; color: #aaa; text-transform: uppercase; font-weight: bold; }
+        
+        footer { margin-top: 50px; font-size: 0.9em; font-weight: bold; padding-top: 20px; }
+        .note { font-size: 0.8em; color: #666; font-weight: normal; margin-top: 10px; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <h1>Koleksi Foto Saya</h1>
+
+    <div id="katalog">
+        </div>
+
+    <footer>
+        <div id="fortune-text">Memuat perbandingan kecepatan Edge vs Backend...</div>
+        <div class="note">*Klik gambar untuk melihat detail harga dan pencipta</div>
+    </footer>
+
+    <script>
+        // 1. Memanggil katalog dari API get-koleksi
+        async function muatKatalog() {
+            try {
+                const response = await fetch('/api/get-koleksi');
+                const result = await response.json();
+                
+                const wadahKatalog = document.getElementById('katalog');
+                wadahKatalog.innerHTML = ''; // Bersihkan status "memuat"
+
+                // Melakukan pengulangan (loop) untuk setiap data yang didapat
+                result.data.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    
+                    // Struktur HTML untuk setiap kartu
+                    card.innerHTML = `
+                        <img src="${item.path}" alt="${item.judul}">
+                        <h3>${item.judul}</h3>
+                        <div class="detail" id="detail-${item.judul}"></div>
+                    `;
+
+                    // Menambahkan interaksi klik pada kartu untuk memanggil API get-detail
+                    card.onclick = () => muatDetail(item.judul);
+                    wadahKatalog.appendChild(card);
+                });
+            } catch (error) {
+                console.error('Gagal memuat katalog:', error);
+            }
+        }
+
+        // 2. Memanggil detail spesifik saat gambar diklik (mengirim Parameter 'judul')
+        async function muatDetail(judul) {
+            const wadahDetail = document.getElementById(`detail-${judul}`);
+            
+            if (wadahDetail.style.display === 'block') {
+                wadahDetail.style.display = 'none';
+                return;
+            }
+
+            wadahDetail.style.display = 'block';
+            wadahDetail.innerHTML = '<p>Memuat...</p>';
+
+            try {
+                const url = '/api/get-detail?judul=' + encodeURIComponent(judul);
+                const response = await fetch(url);
+                const result = await response.json();
+                const data = result.data;
+
+                // Mengubah format tanggal agar lebih rapi (opsional)
+                const formatHarga = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(data.harga);
+
+                // Menampilkan data dan sumbernya (Redis/Supabase)
+                wadahDetail.innerHTML = `
+                    <p><strong>Pencipta:</strong> ${data.pencipta}</p>
+                    <p><strong>Tahun:</strong> ${data.tahun}</p>
+                    <p><strong>Harga:</strong> ${formatHarga}</p>
+                    <span class="source">${result.source === 'Redis Cache' ? 'REDIS' : 'DB'}</span>
+                `;
+            } catch (error) {
+                wadahDetail.innerHTML = '<p>Gagal memuat data.</p>';
+            }
+        }
+
+        // 3. Memanggil dan mengukur waktu tempuh fungsi Fortune
+        async function muatFortune() {
+            const wadahFortune = document.getElementById('fortune-text');
+            
+            try {
+                // Ukur performa Edge
+                const startEdge = performance.now();
+                const resEdge = await fetch('/api/fortune-edge');
+                const dataEdge = await resEdge.json();
+                const timeEdge = Math.round(performance.now() - startEdge);
+
+                // Ukur performa Backend standar
+                const startBackend = performance.now();
+                const resBackend = await fetch('/api/fortune');
+                const dataBackend = await resBackend.json();
+                const timeBackend = Math.round(performance.now() - startBackend);
+
+                // Tampilkan perbandingan waktunya di footer
+                wadahFortune.innerHTML = `Edge: ${dataEdge.fortune} (${timeEdge}ms) &nbsp;&nbsp;&nbsp; Backend: ${dataBackend.fortune} (${timeBackend}ms)`;
+            } catch (error) {
+                wadahFortune.innerHTML = 'Gagal memuat data semboyan.';
+            }
+        }
+
+        // Jalankan semua fungsi saat halaman pertama kali dibuka
+        muatKatalog();
+        muatFortune();
+    </script>
+</body>
+</html>
