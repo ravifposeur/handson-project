@@ -12,7 +12,7 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=10, s-maxage=30, stale-while-revalidate"
+          "value": "public, max-age=100, s-maxage=300, stale-while-revalidate"
         }
       ]
     },
